@@ -33,6 +33,11 @@ public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
+    /** BCrypt 해시 접두사($2a$/$2b$/$2y$)인지 검사하여 평문 비밀번호 폴백을 차단한다. */
+    private static boolean isBcryptHash(String value) {
+        return value.startsWith("$2a$") || value.startsWith("$2b$") || value.startsWith("$2y$");
+    }
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final UserSessionRegistry sessionRegistry;
@@ -127,21 +132,16 @@ public class AuthService {
 
         User user = optionalUser.get();
 
+        // 보안: 저장된 비밀번호는 반드시 BCrypt 해시여야 한다.
+        // 레거시 평문 비밀번호(BCrypt 형식이 아닌)는 더 이상 로그인을 통과시키지 않는다.
+        // 평문 비교 폴백은 인증 통로가 되어 임의 계정 탈취 위험을 만들므로 제거했다.
+        // 기존 평문 계정은 비밀번호 재설정(/api/forgot-password) 이메일 플로우로 복구해야 한다.
         boolean passwordMatched = false;
-
-        if (user.getPassword() != null) {
-            if (user.getPassword().startsWith("$2a$")
-                    || user.getPassword().startsWith("$2b$")
-                    || user.getPassword().startsWith("$2y$")) {
-                passwordMatched = passwordEncoder.matches(password, user.getPassword());
-            } else {
-                passwordMatched = user.getPassword().equals(password);
-
-                if (passwordMatched) {
-                    user.setPassword(passwordEncoder.encode(password));
-                    userRepository.save(user);
-                }
-            }
+        if (user.getPassword() != null && isBcryptHash(user.getPassword())) {
+            passwordMatched = passwordEncoder.matches(password, user.getPassword());
+        } else {
+            log.warn("비밀번호가 BCrypt 해시가 아닌 계정의 로그인 시도 거부: userId={}, username={}",
+                    user.getId(), user.getUsername());
         }
 
         if (!passwordMatched) {

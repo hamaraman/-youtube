@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.security.MessageDigest;
 import java.util.Map;
 
 /**
@@ -29,7 +30,11 @@ public class WorkerController {
     private boolean authed(HttpServletRequest req) {
         if (workerToken == null || workerToken.isBlank()) return false;
         String t = req.getHeader("X-Worker-Token");
-        return workerToken.equals(t);
+        if (t == null) return false;
+        // 상수시간 비교로 타이밍 공격(응답 시간 차이로 토큰을 한 글자씩 추측)을 방어한다.
+        return MessageDigest.isEqual(
+                workerToken.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                t.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     /** 다음 작업을 점유해 반환. 작업이 없으면 204, 인증 실패 시 401. */

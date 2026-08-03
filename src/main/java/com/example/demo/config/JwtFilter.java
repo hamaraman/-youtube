@@ -1,25 +1,34 @@
 package com.example.demo.config;
 
 import com.example.demo.controller.AuthController;
+import com.example.demo.entity.User;
+import com.example.demo.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Optional;
 
 @Component
 @Order(10)
 public class JwtFilter extends OncePerRequestFilter {
 
-    private final JwtUtil jwtUtil;
+    private static final Logger log = LoggerFactory.getLogger(JwtFilter.class);
 
-    public JwtFilter(JwtUtil jwtUtil) {
+    private final JwtUtil jwtUtil;
+    private final UserRepository userRepository;
+
+    public JwtFilter(JwtUtil jwtUtil, UserRepository userRepository) {
         this.jwtUtil = jwtUtil;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -31,18 +40,35 @@ public class JwtFilter extends OncePerRequestFilter {
             String token = authHeader.substring(7);
             if (jwtUtil.isValid(token)) {
                 Claims claims = jwtUtil.parseToken(token);
-                Long userId = Long.parseLong(claims.getSubject());
-                String username = claims.get("username", String.class);
-                String nickname = claims.get("nickname", String.class);
-                String email = claims.get("email", String.class);
-                String channelName = claims.get("channelName", String.class);
-                String profileImage = claims.get("profileImage", String.class);
-                String role = claims.get("role", String.class);
+                Long userId;
+                try {
+                    userId = Long.parseLong(claims.getSubject());
+                } catch (NumberFormatException e) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
 
-                AuthController.SessionUser user = new AuthController.SessionUser(
-                        userId, username, nickname, email, channelName, profileImage, role
-                );
-                request.setAttribute("jwtLoginUser", user);
+                // 보안: JWT 클레임의 role/channelName/profileImage는 토큰 발급 시점의 스냅샷이라
+                // 최대 1시간(액세스 토큰 수명)동안 갱신되지 않는다. 관리자가 유저를 강등해도
+                // 기존 JWT로 옛 ADMIN 권한이 유지되는 것을 막기 위해, 매요청 DB에서 최신값을
+                // 로드한다. 사용자가 삭제·정지돼도 즉시 401로 떨어뜨린다.
+                Optional<User> optUser = userRepository.findById(userId);
+                if (optUser.isPresent()) {
+                    User user = optUser.get();
+                    AuthController.SessionUser sessionUser = new AuthController.SessionUser(
+                            user.getId(),
+                            user.getUsername(),
+                            user.getNickname(),
+                            user.getEmail(),
+                            user.getChannelName(),
+                            user.getProfileImage(),
+                            user.getRole()
+                    );
+                    request.setAttribute("jwtLoginUser", sessionUser);
+                } else {
+                    // 토큰은 유효하나 계정이 사라진 경우 — 인증 정보를 설정하지 않고 다음으로 넘긴다.
+                    log.debug("유효한 JWT지만 사용자를 찾을 수 없음 userId={}", userId);
+                }
             }
         }
 
