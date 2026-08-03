@@ -216,22 +216,21 @@ class AuthServiceTest {
         }
 
         @Test
-        void plainTextLegacyPassword_isRehashedOnSuccess() {
+        void plainTextLegacyPassword_isRejectedNotRehashed() {
             User u = new User();
             u.setId(1L); u.setUsername("legacy"); u.setPassword("plainpass");
             u.setNickname("n"); u.setChannelName("c"); u.setRole("USER");
 
             when(loginAttemptService.isBlocked(anyString())).thenReturn(false);
             when(userRepository.findByUsername("legacy")).thenReturn(Optional.of(u));
-            when(passwordEncoder.encode("plainpass")).thenReturn("$2a$new");
-            when(jwtUtil.generateToken(anyLong(), any(), any(), any(), any(), any(), any())).thenReturn("t");
-            when(refreshTokenService.createRefreshToken(anyLong())).thenReturn("rt");
 
-            authService.login(loginReq("legacy", "plainpass"), "1.1.1.1", session);
-
-            verify(passwordEncoder).encode("plainpass");
-            verify(userRepository).save(u);
-            assertThat(u.getPassword()).isEqualTo("$2a$new");
+            assertThatThrownBy(() -> authService.login(loginReq("legacy", "plainpass"), "1.1.1.1", session))
+                    .isInstanceOf(ResponseStatusException.class);
+            // 평문 비밀번호 폴백 제거: 재해시화도, 저장도 일어나지 않아야 한다.
+            verify(passwordEncoder, never()).encode(anyString());
+            verify(userRepository, never()).save(any(User.class));
+            assertThat(u.getPassword()).isEqualTo("plainpass");
+            verify(loginAttemptService).recordFailure("1.1.1.1");
         }
     }
 
