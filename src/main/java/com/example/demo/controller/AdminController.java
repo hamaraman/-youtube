@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -23,6 +24,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin")
+@PreAuthorize("hasRole('ADMIN')") // 클래스 전체 ADMIN 전용 — SecurityFilterChain 1차 가드 + 메서드 어노테이션 2차 보장
 public class AdminController {
 
     private final AdminService adminService;
@@ -189,7 +191,10 @@ public class AdminController {
             return ResponseEntity.status(403).body(Map.of("message", "관리자 권한이 필요합니다."));
         }
         Map<String, Object> m = new java.util.LinkedHashMap<>();
-        m.put("jvmArgs", ManagementFactory.getRuntimeMXBean().getInputArguments());
+        // 보안: JVM args에 -D...=secret 형태로 주입된 비밀 값을 마스킹한다.
+        // secret/password/token/key/passphrase/credential 이라는 단어가 키에 있으면 값은 ***로.
+        m.put("jvmArgs", ManagementFactory.getRuntimeMXBean().getInputArguments().stream()
+                .map(AdminController::maskSensitiveArg).toList());
         m.put("filters", servletContext.getFilterRegistrations().entrySet().stream()
                 .map(e -> e.getKey() + " -> " + e.getValue().getClassName())
                 .toList());
@@ -203,6 +208,23 @@ public class AdminController {
             m.put("connectorError", e.toString());
         }
         return ResponseEntity.ok(m);
+    }
+
+    /**
+     * JVM 인자 중 비밀 값이 포함된 -D 키는 값을 마스킹.
+     * 예: -Djwt.secret=abc -> -Djwt.secret=***
+     */
+    private static String maskSensitiveArg(String arg) {
+        if (arg == null) return null;
+        if (!arg.startsWith("-D") || !arg.contains("=")) return arg;
+        int eq = arg.indexOf('=');
+        String key = arg.substring(0, eq);
+        String lowerKey = key.toLowerCase();
+        if (lowerKey.contains("secret") || lowerKey.contains("password") || lowerKey.contains("token")
+                || lowerKey.contains("key") || lowerKey.contains("passphrase") || lowerKey.contains("credential")) {
+            return key + "=***";
+        }
+        return arg;
     }
 
     // Tomcat이 청크 단위 flush를 실시간으로 클라이언트에 내보내는지 검사 (동기 쓰기)

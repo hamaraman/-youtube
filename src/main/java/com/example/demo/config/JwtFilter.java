@@ -11,10 +11,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Optional;
 
 @Component
@@ -65,6 +69,11 @@ public class JwtFilter extends OncePerRequestFilter {
                             user.getRole()
                     );
                     request.setAttribute("jwtLoginUser", sessionUser);
+                    // Spring Security 권한 체인에도 동일 사용자 등록 — @PreAuthorize 작동용.
+                    // ROLE_ 접두사는 hasRole() 평가 시 자동 붙으므로 권한명은 ADMIN 그대로.
+                    var authorities = List.of(new SimpleGrantedAuthority(sessionUser.getRole()));
+                    var auth = new UsernamePasswordAuthenticationToken(sessionUser, null, authorities);
+                    SecurityContextHolder.getContext().setAuthentication(auth);
                 } else {
                     // 토큰은 유효하나 계정이 사라진 경우 — 인증 정보를 설정하지 않고 다음으로 넘긴다.
                     log.debug("유효한 JWT지만 사용자를 찾을 수 없음 userId={}", userId);

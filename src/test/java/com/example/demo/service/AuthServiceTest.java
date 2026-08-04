@@ -366,7 +366,7 @@ class AuthServiceTest {
 
         @Test
         void refresh_invalidToken_throwsUnauthorized() {
-            when(refreshTokenService.validateRefreshToken("rt")).thenReturn(null);
+            when(refreshTokenService.rotateRefreshToken("rt")).thenReturn(null);
             assertThatThrownBy(() -> authService.refresh("rt"))
                     .isInstanceOf(ResponseStatusException.class);
         }
@@ -375,10 +375,10 @@ class AuthServiceTest {
         void refresh_valid_returnsNewTokens() {
             User u = new User();
             u.setId(1L); u.setUsername("alice"); u.setNickname("A"); u.setRole("USER");
-            when(refreshTokenService.validateRefreshToken("rt")).thenReturn(1L);
+            when(refreshTokenService.rotateRefreshToken("rt")).thenReturn("new-refresh");
+            when(refreshTokenService.validateRefreshToken("new-refresh")).thenReturn(1L);
             when(userRepository.findById(1L)).thenReturn(Optional.of(u));
             when(jwtUtil.generateToken(anyLong(), any(), any(), any(), any(), any(), any())).thenReturn("new-access");
-            when(refreshTokenService.createRefreshToken(1L)).thenReturn("new-refresh");
 
             TokenRefreshResponse response = authService.refresh("rt");
 
