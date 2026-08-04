@@ -3,6 +3,8 @@ package com.example.demo.controller;
 import com.example.demo.config.AdminChecker;
 import com.example.demo.config.LoginUserResolver;
 import com.example.demo.entity.Video;
+import com.example.demo.dto.request.VideoUpdateRequest;
+import jakarta.validation.Valid;
 import com.example.demo.service.VideoService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.ResponseEntity;
@@ -136,7 +138,7 @@ public class VideoController {
     @PutMapping("/videos/{id}")
     public ResponseEntity<?> updateVideo(
             @PathVariable Long id,
-            @RequestBody VideoUpdateRequest request,
+            @Valid @RequestBody VideoUpdateRequest request,
             HttpSession session
     ) {
         Long loginUserId = getLoginUserId(session);
@@ -217,38 +219,6 @@ public class VideoController {
         public String getMessage() {
             return message;
         }
-    }
-
-    public static class VideoUpdateRequest {
-        private String title;
-        private String description;
-        private String thumbnail;
-        private String embedUrl;
-        private String channel;
-        private String avatar;
-        private String category;
-        private String duration;
-        private String visibility;
-
-        public String getTitle() { return title; }
-        public String getDescription() { return description; }
-        public String getThumbnail() { return thumbnail; }
-        public String getEmbedUrl() { return embedUrl; }
-        public String getChannel() { return channel; }
-        public String getAvatar() { return avatar; }
-        public String getCategory() { return category; }
-        public String getDuration() { return duration; }
-        public String getVisibility() { return visibility; }
-
-        public void setTitle(String title) { this.title = title; }
-        public void setDescription(String description) { this.description = description; }
-        public void setThumbnail(String thumbnail) { this.thumbnail = thumbnail; }
-        public void setEmbedUrl(String embedUrl) { this.embedUrl = embedUrl; }
-        public void setChannel(String channel) { this.channel = channel; }
-        public void setAvatar(String avatar) { this.avatar = avatar; }
-        public void setCategory(String category) { this.category = category; }
-        public void setDuration(String duration) { this.duration = duration; }
-        public void setVisibility(String visibility) { this.visibility = visibility; }
     }
 
     public static class VideoItem {

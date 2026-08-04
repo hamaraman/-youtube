@@ -9,6 +9,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
+import com.example.demo.dto.request.PlaylistRequest;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/playlists")
@@ -37,13 +39,12 @@ public class PlaylistController {
     }
 
     @PostMapping
-    public ResponseEntity<?> createPlaylist(@RequestBody Map<String, String> body, HttpSession session) {
+    public ResponseEntity<?> createPlaylist(@Valid @RequestBody PlaylistRequest request, HttpSession session) {
         Long userId = loginUserResolver.getUserId(session);
         if (userId == null) return ResponseEntity.status(401).build();
 
-        String name = body.getOrDefault("name", "");
         try {
-            return ResponseEntity.ok(playlistService.createPlaylist(name, userId));
+            return ResponseEntity.ok(playlistService.createPlaylist(request.name(), userId));
         } catch (ResponseStatusException e) {
             return ResponseEntity.status(e.getStatusCode()).body(Map.of("success", false, "message", e.getReason()));
         }
@@ -74,13 +75,12 @@ public class PlaylistController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<?> renamePlaylist(@PathVariable Long id, @RequestBody Map<String, String> body, HttpSession session) {
+    public ResponseEntity<?> renamePlaylist(@PathVariable Long id, @Valid @RequestBody PlaylistRequest request, HttpSession session) {
         Long userId = loginUserResolver.getUserId(session);
         if (userId == null) return ResponseEntity.status(401).build();
 
-        String name = body.getOrDefault("name", "");
         try {
-            playlistService.renamePlaylist(id, name, userId);
+            playlistService.renamePlaylist(id, request.name(), userId);
             return ResponseEntity.ok(Map.of("success", true));
         } catch (ResponseStatusException e) {
             if (e.getStatusCode().value() == 400) {

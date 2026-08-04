@@ -1,7 +1,8 @@
 package com.example.demo.controller;
 
 import com.example.demo.config.LoginUserResolver;
-import com.example.demo.dto.CommentRequest;
+import com.example.demo.dto.request.CommentRequest;
+import jakarta.validation.Valid;
 import com.example.demo.entity.Comment;
 import com.example.demo.service.CommentService;
 import jakarta.servlet.http.HttpSession;
@@ -47,12 +48,12 @@ public class CommentController {
     @PostMapping("/videos/{id}/comments")
     public ResponseEntity<?> createComment(
             @PathVariable Long id,
-            @RequestBody CommentRequest request,
+            @Valid @RequestBody CommentRequest request,
             HttpSession session
     ) {
         try {
             AuthController.SessionUser sessionUser = loginUserResolver.getUser(session);
-            CommentItem item = commentService.createComment(id, request.getContent(), sessionUser);
+            CommentItem item = commentService.createComment(id, request.text(), sessionUser);
             return ResponseEntity.ok(new CommentCreateResponse(true, item));
         } catch (ResponseStatusException e) {
             if (e.getStatusCode() == HttpStatus.NOT_FOUND) {
@@ -65,12 +66,12 @@ public class CommentController {
     @PostMapping("/comments/{commentId}/replies")
     public ResponseEntity<?> createReply(
             @PathVariable Long commentId,
-            @RequestBody CommentRequest request,
+            @Valid @RequestBody CommentRequest request,
             HttpSession session
     ) {
         try {
             AuthController.SessionUser sessionUser = loginUserResolver.getUser(session);
-            CommentItem item = commentService.createReply(commentId, request.getContent(), sessionUser);
+            CommentItem item = commentService.createReply(commentId, request.text(), sessionUser);
             return ResponseEntity.ok(new CommentCreateResponse(true, item));
         } catch (ResponseStatusException e) {
             if (e.getStatusCode() == HttpStatus.NOT_FOUND) {
@@ -96,12 +97,12 @@ public class CommentController {
     @PutMapping("/comments/{commentId}")
     public ResponseEntity<?> updateComment(
             @PathVariable Long commentId,
-            @RequestBody CommentRequest request,
+            @Valid @RequestBody CommentRequest request,
             HttpSession session
     ) {
         try {
             AuthController.SessionUser sessionUser = loginUserResolver.getUser(session);
-            CommentItem item = commentService.updateComment(commentId, request.getContent(), sessionUser);
+            CommentItem item = commentService.updateComment(commentId, request.text(), sessionUser);
             return ResponseEntity.ok(new CommentCreateResponse(true, item));
         } catch (ResponseStatusException e) {
             if (e.getStatusCode() == HttpStatus.NOT_FOUND) {

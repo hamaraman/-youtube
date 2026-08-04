@@ -1,7 +1,7 @@
 package com.example.demo.service;
 
 import com.example.demo.controller.VideoController.VideoItem;
-import com.example.demo.controller.VideoController.VideoUpdateRequest;
+import com.example.demo.dto.request.VideoUpdateRequest;
 import com.example.demo.entity.Subscription;
 import com.example.demo.entity.Video;
 import com.example.demo.entity.VideoHistory;
@@ -659,38 +659,17 @@ public class VideoService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "본인 영상만 수정할 수 있습니다.");
         }
 
-        if (request.getTitle() == null || request.getTitle().trim().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "제목을 입력해줘.");
-        }
-
-        if (request.getDescription() == null || request.getDescription().trim().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "설명을 입력해줘.");
-        }
-
-        if (request.getChannel() == null || request.getChannel().trim().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "채널명을 입력해줘.");
-        }
-
-        if (request.getDuration() == null || request.getDuration().trim().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "영상 길이를 입력해줘.");
-        }
-
-        video.setTitle(request.getTitle().trim());
-        video.setDescription(request.getDescription().trim());
-        video.setThumbnail(request.getThumbnail() == null ? "" : request.getThumbnail().trim());
-        video.setEmbedUrl(request.getEmbedUrl() == null ? "" : request.getEmbedUrl().trim());
-        video.setChannel(request.getChannel().trim());
-        video.setAvatar(request.getAvatar() == null ? "" : request.getAvatar().trim());
+        video.setTitle(request.title() != null ? request.title().trim() : video.getTitle());
+        video.setDescription(request.description() != null ? request.description().trim() : video.getDescription());
         video.setCategory(
-                request.getCategory() == null || request.getCategory().trim().isEmpty()
+                request.category() == null || request.category().trim().isEmpty()
                         ? "기타"
-                        : request.getCategory().trim()
+                        : request.category().trim()
         );
-        video.setDuration(request.getDuration().trim());
         video.setVisibility(
-                request.getVisibility() == null || request.getVisibility().trim().isEmpty()
-                        ? "공개"
-                        : request.getVisibility().trim()
+                request.visibility() == null || request.visibility().trim().isEmpty()
+                        ? "public"
+                        : request.visibility().trim()
         );
 
         Video saved = videoRepository.save(video);

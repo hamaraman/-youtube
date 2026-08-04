@@ -175,7 +175,7 @@ class FullFlowIntegrationTest {
         mockMvc.perform(post("/api/videos/" + video.getId() + "/comments")
                         .session((org.springframework.mock.web.MockHttpSession) aliceSession)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("content", "좋은 영상이에요!"))))
+                        .content(objectMapper.writeValueAsString(Map.of("text", "좋은 영상이에요!"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.comment.text").value("좋은 영상이에요!"));
