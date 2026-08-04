@@ -267,11 +267,16 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "리프레시 토큰이 필요합니다.");
         }
 
-        Long userId = refreshTokenService.validateRefreshToken(refreshToken);
-        if (userId == null) {
+        // 보안: 기존 토큰을 검증하며 동시에 회전(rotate)한다.
+        // rotateRefreshToken은 기존 토큰을 폐기하고 새 토큰을 반환하므로,
+        // 한 토큰당 단 한 번만 갱신에 사용할 수 있다 (재생 공격 방지).
+        String rotated = refreshTokenService.rotateRefreshToken(refreshToken);
+        if (rotated == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "만료되거나 유효하지 않은 리프레시 토큰입니다.");
         }
 
+        // 회전된 토큰의 userId로 최신 사용자 정보 로드.
+        Long userId = refreshTokenService.validateRefreshToken(rotated);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "사용자를 찾을 수 없습니다."));
 
@@ -281,8 +286,6 @@ public class AuthService {
                 user.getRole()
         );
 
-        String newRefreshToken = refreshTokenService.createRefreshToken(user.getId());
-
-        return new TokenRefreshResponse(true, "토큰이 재발급되었습니다.", newAccessToken, newRefreshToken);
+        return new TokenRefreshResponse(true, "토큰이 재발급되었습니다.", newAccessToken, rotated);
     }
 }
