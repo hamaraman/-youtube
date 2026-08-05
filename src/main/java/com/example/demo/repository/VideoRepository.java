@@ -95,4 +95,15 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
     List<Video> findByTitleContaining(String title);
 
     Optional<Video> findByVideoUrl(String videoUrl);
+
+    /**
+     * 비공개 영상 접근 통제용: 주어진 URL 집합 중 하나라도 가진 비공개 영상을 찾는다.
+     * VideoAccessFilter 가 로컬(/uploads/videos/x.mp4) 과 MinIO(public URL) 경로 모두에서
+     * 비공개 영상의 시청 파일(tenative 변환본 포함) 접근을 막기 위해 사용.
+     * 공개 영상은 여기서 제외되므로 히트 시에만 권한 검사를 한다.
+     */
+    @Query("SELECT v FROM Video v WHERE v.visibility = '비공개' AND " +
+           "(v.videoUrl IN :urls OR v.videoUrl1080 IN :urls OR v.videoUrl720 IN :urls " +
+           "OR v.videoUrl480 IN :urls OR v.videoUrl360 IN :urls)")
+    List<Video> findPrivateByAnyVideoUrl(@Param("urls") java.util.Collection<String> urls);
 }

@@ -2,6 +2,7 @@ package com.example.demo.service;
 
 import com.example.demo.controller.AuthController.SessionUser;
 import com.example.demo.controller.UploadResponse;
+import com.example.demo.config.UrlValidator;
 import com.example.demo.entity.Subscription;
 import com.example.demo.entity.Video;
 import com.example.demo.repository.SubscriptionRepository;
@@ -52,6 +53,7 @@ public class VideoUploadService {
     private final NotificationService notificationService;
     private final TranscodeJobService transcodeJobService;
     private final VideoService videoService;
+    private final UrlValidator urlValidator;
 
     private final Semaphore batchSemaphore;
     private static final java.util.concurrent.ConcurrentHashMap<Long, String> ENCODE_STATUS =
@@ -71,6 +73,7 @@ public class VideoUploadService {
                               NotificationService notificationService,
                               TranscodeJobService transcodeJobService,
                               VideoService videoService,
+                              UrlValidator urlValidator,
                               @Value("${ffmpeg.batch-concurrency:2}") int batchConcurrency) {
         this.videoRepository = videoRepository;
         this.storageService = storageService;
@@ -78,6 +81,7 @@ public class VideoUploadService {
         this.notificationService = notificationService;
         this.transcodeJobService = transcodeJobService;
         this.videoService = videoService;
+        this.urlValidator = urlValidator;
         // 동시에 돌릴 트랜스코딩 작업 수. 코어 수에 맞춰 ffmpeg.batch-concurrency 로 조정.
         this.batchSemaphore = new Semaphore(Math.max(1, batchConcurrency));
     }
@@ -133,6 +137,15 @@ public class VideoUploadService {
                 }
             } else if (embedUrl == null || embedUrl.trim().isEmpty()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "영상 파일을 선택하거나 YouTube URL을 입력해줘.");
+            } else {
+                // 보안: embed URL은 YouTube 화이트리스트만 허용. javascript:/data:/비YouTube 도메인 차단.
+                String sanitizedEmbed = urlValidator.sanitizeEmbedUrl(embedUrl);
+                if (sanitizedEmbed == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "지원하지 않는 영상 URL입니다. YouTube embed 링크만 가능합니다.");
+                }
+                // 검증된 값으로 치환 — 아래 video.setEmbedUrl(embedUrl.trim()) 에서 그대로 쓰도록.
+                embedUrl = sanitizedEmbed;
             }
 
             // Step 2: save thumbnail
@@ -150,7 +163,13 @@ public class VideoUploadService {
                     finalThumbnailUrl = "/uploads/thumbnails/" + savedThumbnailFileName;
                 }
             } else if (thumbnailUrl != null && !thumbnailUrl.trim().isEmpty()) {
-                finalThumbnailUrl = thumbnailUrl.trim();
+                // 보안: 외부 썸네일 URL은 http/https + 내부망 차단 검증. 위험 URL은 거부.
+                String sanitizedThumb = urlValidator.sanitizeImageUrl(thumbnailUrl);
+                if (sanitizedThumb == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "지원하지 않는 썸네일 URL입니다. http/https 공개 URL만 가능합니다.");
+                }
+                finalThumbnailUrl = sanitizedThumb;
             } else if (videoUuid != null) {
                 finalThumbnailUrl = ""; // 자동 생성 예정
             } else {
