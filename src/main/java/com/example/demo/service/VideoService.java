@@ -1,7 +1,8 @@
 package com.example.demo.service;
 
 import com.example.demo.controller.VideoController.VideoItem;
-import com.example.demo.controller.VideoController.VideoUpdateRequest;
+import com.example.demo.dto.request.VideoUpdateRequest;
+import com.example.demo.config.UrlValidator;
 import com.example.demo.entity.Subscription;
 import com.example.demo.entity.Video;
 import com.example.demo.entity.VideoHistory;
@@ -63,6 +64,7 @@ public class VideoService {
     private final SubscriptionRepository subscriptionRepository;
     private final UserRepository userRepository;
     private final S3StorageService storageService;
+    private final UrlValidator urlValidator;
 
     public VideoService(
             VideoRepository videoRepository,
@@ -73,7 +75,8 @@ public class VideoService {
             CommentRepository commentRepository,
             SubscriptionRepository subscriptionRepository,
             UserRepository userRepository,
-            S3StorageService storageService
+            S3StorageService storageService,
+            UrlValidator urlValidator
     ) {
         this.videoRepository = videoRepository;
         this.videoLikeRepository = videoLikeRepository;
@@ -84,6 +87,7 @@ public class VideoService {
         this.subscriptionRepository = subscriptionRepository;
         this.userRepository = userRepository;
         this.storageService = storageService;
+        this.urlValidator = urlValidator;
     }
 
     public List<VideoItem> getVideos(String keyword, Long loginUserId, boolean isAdmin) {
@@ -659,39 +663,61 @@ public class VideoService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "본인 영상만 수정할 수 있습니다.");
         }
 
-        if (request.getTitle() == null || request.getTitle().trim().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "제목을 입력해줘.");
+        video.setTitle(request.title() != null ? request.title().trim() : video.getTitle());
+        // 컨트롤러 @Valid 외에 서비스 레벨에서도 빈 제목 가드 — 직접 호출/DTO 우회 경로 방어.
+        if (video.getTitle() == null || video.getTitle().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "제목은 필수입니다.");
         }
-
-        if (request.getDescription() == null || request.getDescription().trim().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "설명을 입력해줘.");
-        }
-
-        if (request.getChannel() == null || request.getChannel().trim().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "채널명을 입력해줘.");
-        }
-
-        if (request.getDuration() == null || request.getDuration().trim().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "영상 길이를 입력해줘.");
-        }
-
-        video.setTitle(request.getTitle().trim());
-        video.setDescription(request.getDescription().trim());
-        video.setThumbnail(request.getThumbnail() == null ? "" : request.getThumbnail().trim());
-        video.setEmbedUrl(request.getEmbedUrl() == null ? "" : request.getEmbedUrl().trim());
-        video.setChannel(request.getChannel().trim());
-        video.setAvatar(request.getAvatar() == null ? "" : request.getAvatar().trim());
+        video.setDescription(request.description() != null ? request.description().trim() : video.getDescription());
         video.setCategory(
-                request.getCategory() == null || request.getCategory().trim().isEmpty()
+                request.category() == null || request.category().trim().isEmpty()
                         ? "기타"
-                        : request.getCategory().trim()
+                        : request.category().trim()
         );
-        video.setDuration(request.getDuration().trim());
         video.setVisibility(
-                request.getVisibility() == null || request.getVisibility().trim().isEmpty()
+                request.visibility() == null || request.visibility().trim().isEmpty()
                         ? "공개"
-                        : request.getVisibility().trim()
+                        : request.visibility().trim()
         );
+
+        // 보안: embedUrl이 포함된 경우 YouTube 화이트리스트 검증. 빈 문자열이면 embed 제거.
+        if (request.embedUrl() != null) {
+            String trimmed = request.embedUrl().trim();
+            if (trimmed.isEmpty()) {
+                video.setEmbedUrl("");
+            } else {
+                String sanitized = urlValidator.sanitizeEmbedUrl(trimmed);
+                if (sanitized == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "지원하지 않는 영상 URL입니다. YouTube embed 링크만 가능합니다.");
+                }
+                video.setEmbedUrl(sanitized);
+            }
+        }
+
+        // 보안: thumbnail이 외부 URL로 들어온 경우 http/https + 내부망 차단 검증.
+        if (request.thumbnail() != null) {
+            String trimmed = request.thumbnail().trim();
+            if (trimmed.isEmpty()) {
+                video.setThumbnail("");
+            } else if (trimmed.startsWith("/uploads/") || trimmed.startsWith("http")) {
+                // /uploads/ 는 서버 자체 경로, MinIO public URL 은 http. 외부 http는 검증.
+                if (trimmed.startsWith("http")) {
+                    String sanitized = urlValidator.sanitizeImageUrl(trimmed);
+                    if (sanitized == null) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                "지원하지 않는 썸네일 URL입니다. http/https 공개 URL만 가능합니다.");
+                    }
+                    video.setThumbnail(sanitized);
+                } else {
+                    video.setThumbnail(trimmed);
+                }
+            } else {
+                // 그 외 스킴(javascript:/data: 등)은 거부
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "지원하지 않는 썸네일 URL입니다.");
+            }
+        }
 
         Video saved = videoRepository.save(video);
 

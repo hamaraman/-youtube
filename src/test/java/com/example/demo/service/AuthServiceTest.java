@@ -3,14 +3,14 @@ package com.example.demo.service;
 import com.example.demo.config.JwtUtil;
 import com.example.demo.config.PasswordResetTokenStore;
 import com.example.demo.config.UserSessionRegistry;
-import com.example.demo.controller.AuthController.ForgotPasswordRequest;
-import com.example.demo.controller.AuthController.LoginRequest;
+import com.example.demo.dto.request.ForgotPasswordRequest;
+import com.example.demo.dto.request.LoginRequest;
 import com.example.demo.controller.AuthController.LoginResponse;
 import com.example.demo.controller.AuthController.MeResponse;
-import com.example.demo.controller.AuthController.ResetPasswordRequest;
+import com.example.demo.dto.request.PasswordResetRequest;
 import com.example.demo.controller.AuthController.SessionUser;
 import com.example.demo.controller.AuthController.TokenRefreshResponse;
-import com.example.demo.dto.SignupRequest;
+import com.example.demo.dto.request.SignupRequest;
 import com.example.demo.entity.User;
 import com.example.demo.repository.SubscriptionRepository;
 import com.example.demo.repository.UserRepository;
@@ -61,14 +61,12 @@ class AuthServiceTest {
     }
 
     private SignupRequest signupReq(String u, String p, String n, String e) {
-        SignupRequest r = new SignupRequest();
-        r.setUsername(u); r.setPassword(p); r.setNickname(n); r.setEmail(e);
+        SignupRequest r = new SignupRequest(u, p, n, e);
         return r;
     }
 
     private LoginRequest loginReq(String u, String p) {
-        LoginRequest r = new LoginRequest();
-        r.setUsername(u); r.setPassword(p);
+        LoginRequest r = new LoginRequest(u, p);
         return r;
     }
 
@@ -262,16 +260,14 @@ class AuthServiceTest {
 
         @Test
         void forgotPassword_emptyFields_throwsBadRequest() {
-            ForgotPasswordRequest req = new ForgotPasswordRequest();
-            req.setUsername(""); req.setEmail("");
+            ForgotPasswordRequest req = new ForgotPasswordRequest("", "");
             assertThatThrownBy(() -> authService.forgotPassword(req))
                     .isInstanceOf(ResponseStatusException.class);
         }
 
         @Test
         void forgotPassword_unknownUser_throwsBadRequest() {
-            ForgotPasswordRequest req = new ForgotPasswordRequest();
-            req.setUsername("nobody"); req.setEmail("e@e.com");
+            ForgotPasswordRequest req = new ForgotPasswordRequest("nobody", "e@e.com");
             when(userRepository.findByUsername("nobody")).thenReturn(Optional.empty());
             assertThatThrownBy(() -> authService.forgotPassword(req))
                     .isInstanceOf(ResponseStatusException.class);
@@ -283,8 +279,7 @@ class AuthServiceTest {
             u.setId(1L); u.setUsername("alice"); u.setEmail("real@e.com"); u.setNickname("A");
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(u));
 
-            ForgotPasswordRequest req = new ForgotPasswordRequest();
-            req.setUsername("alice"); req.setEmail("fake@e.com");
+            ForgotPasswordRequest req = new ForgotPasswordRequest("alice", "fake@e.com");
             assertThatThrownBy(() -> authService.forgotPassword(req))
                     .isInstanceOf(ResponseStatusException.class);
         }
@@ -296,8 +291,7 @@ class AuthServiceTest {
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(u));
             when(resetTokenStore.create(1L)).thenReturn("token-abc");
 
-            ForgotPasswordRequest req = new ForgotPasswordRequest();
-            req.setUsername("alice"); req.setEmail("real@e.com");
+            ForgotPasswordRequest req = new ForgotPasswordRequest("alice", "real@e.com");
 
             authService.forgotPassword(req);
 
@@ -306,16 +300,14 @@ class AuthServiceTest {
 
         @Test
         void resetPassword_shortPassword_throwsBadRequest() {
-            ResetPasswordRequest req = new ResetPasswordRequest();
-            req.setToken("tok"); req.setNewPassword("short");
+            PasswordResetRequest req = new PasswordResetRequest("tok", "short");
             assertThatThrownBy(() -> authService.resetPassword(req))
                     .isInstanceOf(ResponseStatusException.class);
         }
 
         @Test
         void resetPassword_invalidToken_throwsBadRequest() {
-            ResetPasswordRequest req = new ResetPasswordRequest();
-            req.setToken("badtoken"); req.setNewPassword("newpass12");
+            PasswordResetRequest req = new PasswordResetRequest("badtoken", "newpass12");
             when(resetTokenStore.validate("badtoken")).thenReturn(null);
             assertThatThrownBy(() -> authService.resetPassword(req))
                     .isInstanceOf(ResponseStatusException.class);
@@ -326,8 +318,7 @@ class AuthServiceTest {
             User u = new User();
             u.setId(7L); u.setUsername("alice"); u.setPassword("$2a$old"); u.setNickname("A");
 
-            ResetPasswordRequest req = new ResetPasswordRequest();
-            req.setToken("goodtoken"); req.setNewPassword("newpass12");
+            PasswordResetRequest req = new PasswordResetRequest("goodtoken", "newpass12");
             when(resetTokenStore.validate("goodtoken")).thenReturn(7L);
             when(userRepository.findById(7L)).thenReturn(Optional.of(u));
             when(passwordEncoder.encode("newpass12")).thenReturn("$2a$new");

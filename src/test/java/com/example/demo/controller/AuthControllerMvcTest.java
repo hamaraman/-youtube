@@ -71,7 +71,8 @@ class AuthControllerMvcTest {
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "username", "alice42",
                                 "password", "pass1234",
-                                "nickname", "앨리스"))))
+                                "nickname", "앨리스",
+                                "email", "alice@e.com"))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("이미 사용 중인 아이디입니다."));
@@ -86,7 +87,8 @@ class AuthControllerMvcTest {
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "username", "alice42",
                                 "password", "pass1234",
-                                "nickname", "앨리스"))))
+                                "nickname", "앨리스",
+                                "email", "alice@e.com"))))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.success").value(false));
     }

@@ -3,15 +3,15 @@ package com.example.demo.service;
 import com.example.demo.config.JwtUtil;
 import com.example.demo.config.PasswordResetTokenStore;
 import com.example.demo.config.UserSessionRegistry;
-import com.example.demo.controller.AuthController.ForgotPasswordRequest;
-import com.example.demo.controller.AuthController.LoginRequest;
+import com.example.demo.dto.request.ForgotPasswordRequest;
+import com.example.demo.dto.request.LoginRequest;
+import com.example.demo.dto.request.PasswordResetRequest;
 import com.example.demo.controller.AuthController.LoginResponse;
 import com.example.demo.controller.AuthController.MeResponse;
-import com.example.demo.controller.AuthController.ResetPasswordRequest;
 import com.example.demo.controller.AuthController.SessionUser;
 import com.example.demo.controller.AuthController.SimpleResponse;
 import com.example.demo.controller.AuthController.TokenRefreshResponse;
-import com.example.demo.dto.SignupRequest;
+import com.example.demo.dto.request.SignupRequest;
 import com.example.demo.entity.User;
 import com.example.demo.repository.SubscriptionRepository;
 import com.example.demo.repository.UserRepository;
@@ -73,10 +73,10 @@ public class AuthService {
     }
 
     public void signup(SignupRequest request) {
-        String username = request.getUsername() == null ? "" : request.getUsername().trim();
-        String password = request.getPassword() == null ? "" : request.getPassword().trim();
-        String nickname = request.getNickname() == null ? "" : request.getNickname().trim();
-        String email = request.getEmail() == null ? "" : request.getEmail().trim();
+        String username = request.username() == null ? "" : request.username().trim();
+        String password = request.password() == null ? "" : request.password().trim();
+        String nickname = request.nickname() == null ? "" : request.nickname().trim();
+        String email = request.email() == null ? "" : request.email().trim();
 
         if (username.isEmpty() || password.isEmpty() || nickname.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "아이디, 비밀번호, 닉네임은 필수입니다.");
@@ -116,8 +116,8 @@ public class AuthService {
                     "로그인 시도 횟수를 초과했습니다. " + remaining + "초 후에 다시 시도해주세요.");
         }
 
-        String username = request.getUsername() == null ? "" : request.getUsername().trim();
-        String password = request.getPassword() == null ? "" : request.getPassword().trim();
+        String username = request.username() == null ? "" : request.username().trim();
+        String password = request.password() == null ? "" : request.password().trim();
 
         if (username.isEmpty() || password.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "아이디와 비밀번호를 입력해줘.");
@@ -184,12 +184,8 @@ public class AuthService {
     }
 
     public void forgotPassword(ForgotPasswordRequest request) {
-        String username = request.getUsername() == null ? "" : request.getUsername().trim();
-        String email = request.getEmail() == null ? "" : request.getEmail().trim();
-
-        if (username.isEmpty() || email.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "아이디와 이메일을 입력해줘.");
-        }
+        String username = request.username();
+        String email = request.email();
 
         Optional<User> optUser = userRepository.findByUsername(username);
         if (optUser.isEmpty()) {
@@ -225,9 +221,9 @@ public class AuthService {
         }
     }
 
-    public void resetPassword(ResetPasswordRequest request) {
-        String token = request.getToken() == null ? "" : request.getToken().trim();
-        String newPassword = request.getNewPassword() == null ? "" : request.getNewPassword().trim();
+    public void resetPassword(PasswordResetRequest request) {
+        String token = request.token() == null ? "" : request.token().trim();
+        String newPassword = request.newPassword() == null ? "" : request.newPassword().trim();
 
         if (token.isEmpty() || newPassword.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "잘못된 요청입니다.");

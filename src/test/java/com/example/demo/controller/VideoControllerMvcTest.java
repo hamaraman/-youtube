@@ -5,7 +5,7 @@ import com.example.demo.config.JwtFilter;
 import com.example.demo.config.LoginUserResolver;
 import com.example.demo.config.VideoAccessFilter;
 import com.example.demo.controller.VideoController.VideoItem;
-import com.example.demo.controller.VideoController.VideoUpdateRequest;
+import com.example.demo.dto.request.VideoUpdateRequest;
 import com.example.demo.entity.Video;
 import com.example.demo.service.VideoService;
 import org.junit.jupiter.api.Test;
@@ -260,8 +260,7 @@ class VideoControllerMvcTest {
         when(videoService.updateVideo(eq(1L), eq(999L), any()))
                 .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "본인 영상만 수정할 수 있습니다."));
 
-        VideoUpdateRequest r = new VideoUpdateRequest();
-        r.setTitle("t"); r.setDescription("d"); r.setChannel("c"); r.setDuration("1:00");
+        VideoUpdateRequest r = new VideoUpdateRequest("t", "d", null, null, null, null);
 
         mockMvc.perform(put("/api/videos/1")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -277,8 +276,7 @@ class VideoControllerMvcTest {
         when(videoService.updateVideo(eq(1L), eq(5L), any()))
                 .thenReturn(sampleItem(1L, "updated"));
 
-        VideoUpdateRequest r = new VideoUpdateRequest();
-        r.setTitle("updated"); r.setDescription("d"); r.setChannel("c"); r.setDuration("1:00");
+        VideoUpdateRequest r = new VideoUpdateRequest("t", "d", null, null, null, null);
 
         mockMvc.perform(put("/api/videos/1")
                         .contentType(MediaType.APPLICATION_JSON)

@@ -1,6 +1,10 @@
 package com.example.demo.controller;
 
-import com.example.demo.dto.SignupRequest;
+import com.example.demo.dto.request.SignupRequest;
+import com.example.demo.dto.request.LoginRequest;
+import com.example.demo.dto.request.ForgotPasswordRequest;
+import com.example.demo.dto.request.PasswordResetRequest;
+import jakarta.validation.Valid;
 import com.example.demo.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -24,7 +28,7 @@ public class AuthController {
     }
 
     @PostMapping("/signup")
-    public ResponseEntity<?> signup(@RequestBody SignupRequest request) {
+    public ResponseEntity<?> signup(@Valid @RequestBody SignupRequest request) {
         try {
             authService.signup(request);
             return ResponseEntity.ok(new SimpleResponse(true, "회원가입이 완료되었습니다."));
@@ -37,7 +41,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpSession session,
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request, HttpSession session,
                                    HttpServletRequest httpRequest) {
         try {
             String ip = getClientIp(httpRequest);
@@ -66,7 +70,7 @@ public class AuthController {
     }
 
     @PostMapping("/forgot-password")
-    public ResponseEntity<?> forgotPassword(@RequestBody ForgotPasswordRequest request) {
+    public ResponseEntity<?> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         try {
             authService.forgotPassword(request);
             return ResponseEntity.ok(new SimpleResponse(true, "이메일을 확인해줘! 비밀번호 재설정 링크를 보냈어."));
@@ -78,7 +82,7 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password")
-    public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordRequest request) {
+    public ResponseEntity<?> resetPassword(@Valid @RequestBody PasswordResetRequest request) {
         try {
             authService.resetPassword(request);
             return ResponseEntity.ok(new SimpleResponse(true, "비밀번호가 변경됐어. 새 비밀번호로 로그인해줘."));
@@ -110,23 +114,7 @@ public class AuthController {
         }
     }
 
-    public static class ForgotPasswordRequest {
-        private String username;
-        private String email;
-        public String getUsername() { return username; }
-        public String getEmail() { return email; }
-        public void setUsername(String username) { this.username = username; }
-        public void setEmail(String email) { this.email = email; }
-    }
 
-    public static class ResetPasswordRequest {
-        private String token;
-        private String newPassword;
-        public String getToken() { return token; }
-        public String getNewPassword() { return newPassword; }
-        public void setToken(String token) { this.token = token; }
-        public void setNewPassword(String newPassword) { this.newPassword = newPassword; }
-    }
 
     public static class TokenResponse {
         private boolean success;
@@ -140,30 +128,6 @@ public class AuthController {
         public boolean isSuccess() { return success; }
         public String getMessage() { return message; }
         public String getToken() { return token; }
-    }
-
-    public static class LoginRequest {
-        private String username;
-        private String password;
-
-        public LoginRequest() {
-        }
-
-        public String getUsername() {
-            return username;
-        }
-
-        public String getPassword() {
-            return password;
-        }
-
-        public void setUsername(String username) {
-            this.username = username;
-        }
-
-        public void setPassword(String password) {
-            this.password = password;
-        }
     }
 
     public static class SessionUser {

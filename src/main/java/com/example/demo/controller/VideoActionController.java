@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
+import com.example.demo.dto.request.ReportRequest;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api")
@@ -65,12 +67,11 @@ public class VideoActionController {
     }
 
     @PostMapping("/videos/{id}/report")
-    public ResponseEntity<?> reportVideo(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body, HttpSession session) {
+    public ResponseEntity<?> reportVideo(@PathVariable Long id, @Valid @RequestBody ReportRequest request, HttpSession session) {
         AuthController.SessionUser sessionUser = loginUserResolver.getUser(session);
-        Map<String, String> payload = body == null ? Map.of() : body;
         try {
             ReportResponse response = videoActionService.reportVideo(
-                    id, payload.get("reason"), payload.get("detail"), sessionUser);
+                    id, request.reason(), request.detail(), sessionUser);
             return ResponseEntity.ok(response);
         } catch (ResponseStatusException e) {
             if (e.getStatusCode().value() == 401) {

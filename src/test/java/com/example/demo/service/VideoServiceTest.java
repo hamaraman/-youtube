@@ -1,7 +1,7 @@
 package com.example.demo.service;
 
 import com.example.demo.controller.VideoController.VideoItem;
-import com.example.demo.controller.VideoController.VideoUpdateRequest;
+import com.example.demo.dto.request.VideoUpdateRequest;
 import com.example.demo.entity.Subscription;
 import com.example.demo.entity.User;
 import com.example.demo.entity.Video;
@@ -488,10 +488,7 @@ class VideoServiceTest {
     class UpdateVideo {
 
         private VideoUpdateRequest fullRequest() {
-            VideoUpdateRequest r = new VideoUpdateRequest();
-            r.setTitle("t"); r.setDescription("d"); r.setChannel("c");
-            r.setDuration("1:23"); r.setThumbnail("th"); r.setEmbedUrl("");
-            r.setAvatar(""); r.setCategory(""); r.setVisibility("");
+            VideoUpdateRequest r = new VideoUpdateRequest("t", "d", "", "", null, null);
             return r;
         }
 
@@ -519,8 +516,8 @@ class VideoServiceTest {
         void blankTitle_throwsBadRequest() {
             when(videoRepository.findById(1L)).thenReturn(Optional.of(publicVideo(1L, 5L)));
             VideoUpdateRequest r = fullRequest();
-            r.setTitle("  ");
-            assertThatThrownBy(() -> videoService.updateVideo(1L, 5L, r))
+            VideoUpdateRequest r2 = new VideoUpdateRequest("  ", r.description(), r.category(), r.visibility(), null, null);
+            assertThatThrownBy(() -> videoService.updateVideo(1L, 5L, r2))
                     .isInstanceOf(ResponseStatusException.class)
                     .hasMessageContaining("제목");
         }
@@ -532,8 +529,8 @@ class VideoServiceTest {
             when(videoRepository.save(existing)).thenReturn(existing);
 
             VideoUpdateRequest r = fullRequest();
-            r.setCategory(null); r.setVisibility(null);
-            videoService.updateVideo(1L, 5L, r);
+            VideoUpdateRequest r2 = new VideoUpdateRequest(r.title(), r.description(), null, null, null, null);
+            VideoItem result = videoService.updateVideo(1L, 5L, r2);
 
             assertThat(existing.getCategory()).isEqualTo("기타");
             assertThat(existing.getVisibility()).isEqualTo("공개");
@@ -546,9 +543,8 @@ class VideoServiceTest {
             when(videoRepository.save(existing)).thenReturn(existing);
 
             VideoUpdateRequest r = fullRequest();
-            r.setTitle("  hello  ");
-            r.setDescription("  desc  ");
-            videoService.updateVideo(1L, 5L, r);
+            VideoUpdateRequest r2 = new VideoUpdateRequest("  hello  ", "  desc  ", r.category(), r.visibility(), null, null);
+            VideoItem result = videoService.updateVideo(1L, 5L, r2);
 
             assertThat(existing.getTitle()).isEqualTo("hello");
             assertThat(existing.getDescription()).isEqualTo("desc");
