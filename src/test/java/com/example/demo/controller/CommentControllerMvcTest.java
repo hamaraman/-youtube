@@ -87,7 +87,7 @@ class CommentControllerMvcTest {
 
         mockMvc.perform(post("/api/videos/1/comments")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("content", "hi"))))
+                        .content(objectMapper.writeValueAsString(Map.of("text", "hi"))))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").exists());
@@ -101,7 +101,7 @@ class CommentControllerMvcTest {
 
         mockMvc.perform(post("/api/videos/1/comments")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("content", "hi"))))
+                        .content(objectMapper.writeValueAsString(Map.of("text", "hi"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.comment.id").value(500))
@@ -116,7 +116,7 @@ class CommentControllerMvcTest {
 
         mockMvc.perform(post("/api/comments/100/replies")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("content", "답글"))))
+                        .content(objectMapper.writeValueAsString(Map.of("text", "답글"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.comment.id").value(600));
     }
@@ -151,7 +151,7 @@ class CommentControllerMvcTest {
 
         mockMvc.perform(put("/api/comments/500")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("content", "new"))))
+                        .content(objectMapper.writeValueAsString(Map.of("text", "new"))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").exists());
     }
@@ -164,7 +164,7 @@ class CommentControllerMvcTest {
 
         mockMvc.perform(put("/api/comments/500")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("content", "new"))))
+                        .content(objectMapper.writeValueAsString(Map.of("text", "new"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.comment.text").value("new"));
     }

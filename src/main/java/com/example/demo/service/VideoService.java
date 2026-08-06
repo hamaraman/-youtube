@@ -664,6 +664,10 @@ public class VideoService {
         }
 
         video.setTitle(request.title() != null ? request.title().trim() : video.getTitle());
+        // 컨트롤러 @Valid 외에 서비스 레벨에서도 빈 제목 가드 — 직접 호출/DTO 우회 경로 방어.
+        if (video.getTitle() == null || video.getTitle().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "제목은 필수입니다.");
+        }
         video.setDescription(request.description() != null ? request.description().trim() : video.getDescription());
         video.setCategory(
                 request.category() == null || request.category().trim().isEmpty()
@@ -672,7 +676,7 @@ public class VideoService {
         );
         video.setVisibility(
                 request.visibility() == null || request.visibility().trim().isEmpty()
-                        ? "public"
+                        ? "공개"
                         : request.visibility().trim()
         );
 

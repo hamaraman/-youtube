@@ -260,7 +260,7 @@ class VideoControllerMvcTest {
         when(videoService.updateVideo(eq(1L), eq(999L), any()))
                 .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "본인 영상만 수정할 수 있습니다."));
 
-        VideoUpdateRequest r = new VideoUpdateRequest("t", "d", null, null);
+        VideoUpdateRequest r = new VideoUpdateRequest("t", "d", null, null, null, null);
 
         mockMvc.perform(put("/api/videos/1")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -276,7 +276,7 @@ class VideoControllerMvcTest {
         when(videoService.updateVideo(eq(1L), eq(5L), any()))
                 .thenReturn(sampleItem(1L, "updated"));
 
-        VideoUpdateRequest r = new VideoUpdateRequest("t", "d", null, null);
+        VideoUpdateRequest r = new VideoUpdateRequest("t", "d", null, null, null, null);
 
         mockMvc.perform(put("/api/videos/1")
                         .contentType(MediaType.APPLICATION_JSON)
