@@ -462,8 +462,8 @@ public class VideoService {
                 videoLikeRepository.countByVideoId(video.getId()),
                 commentRepository.countByVideoIdAndParentIdIsNull(video.getId()),
                 loginUserId != null && videoLikeRepository.existsByVideoIdAndUserId(video.getId(), loginUserId),
-                loginUserId != null && videoSaveRepository.existsByVideoIdAndUserId(video.getId(), loginUserId)
-        );
+                loginUserId != null && videoSaveRepository.existsByVideoIdAndUserId(video.getId(), loginUserId),
+                storageService, loginUserId, isAdmin);
         item.setDislikeCount(videoDislikeRepository.countByVideoId(video.getId()));
         item.setDislikedByMe(loginUserId != null && videoDislikeRepository.existsByVideoIdAndUserId(video.getId(), loginUserId));
         return item;
@@ -726,7 +726,8 @@ public class VideoService {
                 videoLikeRepository.countByVideoId(saved.getId()),
                 commentRepository.countByVideoIdAndParentIdIsNull(saved.getId()),
                 videoLikeRepository.existsByVideoIdAndUserId(saved.getId(), loginUserId),
-                videoSaveRepository.existsByVideoIdAndUserId(saved.getId(), loginUserId)
+                videoSaveRepository.existsByVideoIdAndUserId(saved.getId(), loginUserId),
+                storageService, loginUserId, false
         );
     }
 
@@ -863,7 +864,8 @@ public class VideoService {
                         likeCounts.getOrDefault(v.getId(), 0L),
                         commentCounts.getOrDefault(v.getId(), 0L),
                         likedSet.contains(v.getId()),
-                        savedSet.contains(v.getId())))
+                        savedSet.contains(v.getId()),
+                        storageService, loginUserId, false))
                 .collect(Collectors.toList());
     }
 
