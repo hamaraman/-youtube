@@ -4,6 +4,7 @@ import com.example.demo.config.AdminChecker;
 import com.example.demo.config.LoginUserResolver;
 import com.example.demo.entity.Video;
 import com.example.demo.dto.request.VideoUpdateRequest;
+import com.example.demo.service.S3StorageService;
 import jakarta.validation.Valid;
 import com.example.demo.service.VideoService;
 import jakarta.servlet.http.HttpSession;
@@ -248,6 +249,19 @@ public class VideoController {
         private boolean dislikedByMe;
 
         public static VideoItem from(Video video, long likeCount, long commentCount, boolean likedByMe, boolean savedByMe) {
+            return from(video, likeCount, commentCount, likedByMe, savedByMe, null, null, false);
+        }
+
+        /**
+         * videoUrl* 응답 시점 변환.
+         *  - storage == null(로컬 모드 등): 저장값 그대로(/uploads/... 는 VideoAccessFilter 보호).
+         *  - 로컬 서빙 경로(/uploads/...): 그대로.
+         *  - 공개 영상: S3 퍼블릭 URL 조립.
+         *  - 비공개 + 소유자/admin: presigned TTL.
+         *  - 비공개 + 비소유자: null(노출 차단).
+         */
+        public static VideoItem from(Video video, long likeCount, long commentCount, boolean likedByMe, boolean savedByMe,
+                                     S3StorageService storage, Long loginUserId, boolean isAdmin) {
             VideoItem item = new VideoItem();
             item.id = video.getId();
             item.ownerId = video.getOwnerId();
@@ -259,11 +273,14 @@ public class VideoController {
             item.category = video.getCategory();
             item.description = video.getDescription();
             item.date = video.getDateText();
-            item.videoUrl = video.getVideoUrl();
-            item.videoUrl1080 = video.getVideoUrl1080();
-            item.videoUrl720 = video.getVideoUrl720();
-            item.videoUrl480 = video.getVideoUrl480();
-            item.videoUrl360 = video.getVideoUrl360();
+            boolean privateVideo = "비공개".equals(video.getVisibility());
+            boolean accessible = !privateVideo || isAdmin
+                    || (loginUserId != null && loginUserId.equals(video.getOwnerId()));
+            item.videoUrl = resolveVideoUrl(video.getVideoUrl(), storage, privateVideo, accessible);
+            item.videoUrl1080 = resolveVideoUrl(video.getVideoUrl1080(), storage, privateVideo, accessible);
+            item.videoUrl720 = resolveVideoUrl(video.getVideoUrl720(), storage, privateVideo, accessible);
+            item.videoUrl480 = resolveVideoUrl(video.getVideoUrl480(), storage, privateVideo, accessible);
+            item.videoUrl360 = resolveVideoUrl(video.getVideoUrl360(), storage, privateVideo, accessible);
             item.visibility = video.getVisibility();
             item.embedUrl = video.getEmbedUrl();
             item.viewCount = video.getViewCount();
@@ -272,6 +289,19 @@ public class VideoController {
             item.likedByMe = likedByMe;
             item.savedByMe = savedByMe;
             return item;
+        }
+
+        private static String resolveVideoUrl(String stored, S3StorageService storage,
+                                             boolean privateVideo, boolean accessible) {
+            if (stored == null || stored.isBlank()) return null;
+            // 로컬 서빙 경로는 filter가 보호 → 그대로 반환.
+            if (S3StorageService.isLocalServePath(stored)) return stored;
+            if (storage == null || !storage.isConfigured()) return stored;
+            String key = storage.keyFromStored(stored);
+            if (key == null || key.startsWith("/uploads/")) return stored;
+            if (!accessible) return null; // 비공개 + 비소유자: 노출 차단
+            if (privateVideo) return storage.presignedGetUrl(key, null);
+            return storage.publicUrlOf(key);
         }
 
         public Long getId() { return id; }

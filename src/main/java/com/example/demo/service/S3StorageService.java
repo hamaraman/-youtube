@@ -10,14 +10,19 @@ import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
+import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
 
 import java.net.URI;
 import java.nio.file.Path;
+import java.time.Duration;
 
 @Service
 public class S3StorageService {
 
     private final S3Client s3Client;
+    private final S3Presigner s3Presigner;
     private final String bucket;
     private final String publicUrl;
     private final boolean configured;
@@ -48,8 +53,18 @@ public class S3StorageService {
                             .chunkedEncodingEnabled(false)
                             .build())
                     .build();
+            this.s3Presigner = S3Presigner.builder()
+                    .endpointOverride(URI.create(endpoint))
+                    .credentialsProvider(StaticCredentialsProvider.create(
+                            AwsBasicCredentials.create(accessKey, secretKey)))
+                    .region(Region.of("auto"))
+                    .serviceConfiguration(S3Configuration.builder()
+                            .pathStyleAccessEnabled(true)
+                            .build())
+                    .build();
         } else {
             this.s3Client = null;
+            this.s3Presigner = null;
         }
     }
 
@@ -67,7 +82,42 @@ public class S3StorageService {
                         .build(),
                 localFile
         );
+        // 반환값을 key로 저장하면, 응답 시점에 공개/비공개 여부로 URL을 조립할 수 있다.
+        return key;
+    }
+
+    /** 공개 영상: 퍼블릭 read용 영구 URL 조립. */
+    public String publicUrlOf(String key) {
+        if (key == null || key.isBlank()) return null;
         return publicUrl + "/" + key;
+    }
+
+    /** 비공개 영상: 짧은 TTL presigned GET URL 발급. */
+    public String presignedGetUrl(String key, Duration ttl) {
+        if (!configured || key == null || key.isBlank()) return null;
+        GetObjectPresignRequest preq = GetObjectPresignRequest.builder()
+                .signatureDuration(ttl == null ? Duration.ofMinutes(5) : ttl)
+                .getObjectRequest(b -> b.bucket(bucket).key(key))
+                .build();
+        PresignedGetObjectRequest pre = s3Presigner.presignGetObject(preq);
+        return pre.url().toString();
+    }
+
+    /**
+     * DB에 저장된 값(과거엔 퍼블릭 URL, 현재는 key)에서 S3 key를 추출.
+     * 퍼블릭 URL 접두사(publicUrl)로 시작하면 그 뒤를 key로, 아니면 이미 key/로컬 경로로 간주.
+     */
+    public String keyFromStored(String stored) {
+        if (stored == null || stored.isBlank()) return null;
+        if (publicUrl != null && !publicUrl.isBlank() && stored.startsWith(publicUrl + "/")) {
+            return stored.substring(publicUrl.length() + 1);
+        }
+        return stored;
+    }
+
+    /** 로컬 서빙 경로(/uploads/...)인지 — VideoAccessFilter가 보호하는 경로. */
+    public static boolean isLocalServePath(String value) {
+        return value != null && value.startsWith("/uploads/");
     }
 
     public void download(String key, Path dest) throws Exception {
@@ -80,11 +130,12 @@ public class S3StorageService {
         );
     }
 
-    public void delete(String url) {
-        if (!configured || url == null || url.isBlank()) return;
-        if (!url.startsWith(publicUrl)) return;
+    public void delete(String urlOrKey) {
+        if (!configured || urlOrKey == null || urlOrKey.isBlank()) return;
+        String key = keyFromStored(urlOrKey);
+        // 로컬 경로(/uploads/...)는 MinIO 객체가 아니므로 삭제 스킵.
+        if (key == null || key.startsWith("/uploads/")) return;
         try {
-            String key = url.substring(publicUrl.length() + 1);
             s3Client.deleteObject(DeleteObjectRequest.builder()
                     .bucket(bucket)
                     .key(key)

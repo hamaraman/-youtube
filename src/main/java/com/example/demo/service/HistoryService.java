@@ -19,19 +19,22 @@ public class HistoryService {
     private final VideoLikeRepository videoLikeRepository;
     private final VideoSaveRepository videoSaveRepository;
     private final CommentRepository commentRepository;
+    private final S3StorageService storageService;
 
     public HistoryService(
             VideoHistoryRepository videoHistoryRepository,
             VideoRepository videoRepository,
             VideoLikeRepository videoLikeRepository,
             VideoSaveRepository videoSaveRepository,
-            CommentRepository commentRepository
+            CommentRepository commentRepository,
+            S3StorageService storageService
     ) {
         this.videoHistoryRepository = videoHistoryRepository;
         this.videoRepository = videoRepository;
         this.videoLikeRepository = videoLikeRepository;
         this.videoSaveRepository = videoSaveRepository;
         this.commentRepository = commentRepository;
+        this.storageService = storageService;
     }
 
     public void markHistory(Long videoId, Long loginUserId, Map<Long, Long> anonViewedAt) {
@@ -138,7 +141,8 @@ public class HistoryService {
                         likeCounts.getOrDefault(v.getId(), 0L),
                         commentCounts.getOrDefault(v.getId(), 0L),
                         likedSet.contains(v.getId()),
-                        savedSet.contains(v.getId())))
+                        savedSet.contains(v.getId()),
+                        storageService, loginUserId, false))
                 .collect(Collectors.toList());
     }
 
