@@ -23,6 +23,9 @@ import java.time.Duration;
 @Service
 public class S3StorageService {
 
+    /** 비공개 영상 presigned GET URL 기본 TTL. 영상 평균 시청 시간 고려 — 만료 시 프론트 폴백으로 재발급. */
+    static final Duration DEFAULT_PRESIGN_TTL = Duration.ofMinutes(120);
+
     private final S3Client s3Client;
     private final S3Presigner s3Presigner;
     private final String bucket;
@@ -94,11 +97,12 @@ public class S3StorageService {
         return publicUrl + "/" + key;
     }
 
-    /** 비공개 영상: 짧은 TTL presigned GET URL 발급. */
+    /** 비공개 영상: presigned GET URL 발급. ttl null 시 DEFAULT_PRESIGN_TTL(2h). */
     public String presignedGetUrl(String key, Duration ttl) {
         if (!configured || key == null || key.isBlank()) return null;
+        Duration effective = (ttl == null) ? DEFAULT_PRESIGN_TTL : ttl;
         GetObjectPresignRequest preq = GetObjectPresignRequest.builder()
-                .signatureDuration(ttl == null ? Duration.ofMinutes(5) : ttl)
+                .signatureDuration(effective)
                 .getObjectRequest(b -> b.bucket(bucket).key(key))
                 .build();
         PresignedGetObjectRequest pre = s3Presigner.presignGetObject(preq);

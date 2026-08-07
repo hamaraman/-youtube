@@ -274,7 +274,7 @@ function createPlayerMarkup(video, resolutionOptions) {
               </div>` : ""}
             </div>
           </div>`;
-        return `<div class="custom-player" id="customPlayer">
+        return `<div class="custom-player" id="customPlayer" data-video-id="${escapeHtml(String(video.id ?? ''))}">
           <video class="player-video" preload="metadata" src="${escapeHtml(video.videoUrl)}"></video>
           ${thumbHtml}
           <div class="cp-skip-zone left-zone" id="cpSkipLeft">
@@ -791,11 +791,41 @@ function initCustomPlayer() {
         flashSkipZone(skipRightZone);
     });
 
-    // 기존 디버그/에러 로깅 유지
-    video.addEventListener("error", () => {
+    // presigned URL 만료 폴백: error(NETWORK/SRC_NOT_SUPPORTED) 시 단건 API 재호출해
+    // 새 presigned를 받아 src를 갱신. 시청 시점(currentTime)은 보존. 1회만 재시도.
+    video.addEventListener("error", async () => {
         const code = video.error?.code;
         const msg = ["", "ABORTED", "NETWORK", "DECODE", "SRC_NOT_SUPPORTED"][code] || "UNKNOWN";
         console.error("[Player] 영상 로드 실패:", msg, video.src);
+        if (video.dataset.presignRetried === "1") return;
+        // presigned 만료가 의심되는 네트워크/지원 불가 에러만 폴백 대상.
+        if (code !== MediaError.MEDIA_ERR_NETWORK && code !== MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) return;
+        const videoId = player?.dataset.videoId;
+        if (!videoId) return;
+        try {
+            const res = await fetch(`/api/videos/${videoId}`);
+            if (!res.ok) return;
+            const v = await res.json();
+            // 현재 재생 중이던 해상도(src)와 가장 가까운 새 URL을 찾아 교체.
+            const oldSrc = video.src;
+            const candidates = [v.videoUrl, v.videoUrl1080, v.videoUrl720, v.videoUrl480, v.videoUrl360]
+                .filter(Boolean);
+            if (!candidates.length) return;
+            const newSrc = candidates.includes(oldSrc) ? candidates[candidates.indexOf(oldSrc)]
+                    : v.videoUrl || candidates[0];
+            if (!newSrc || newSrc === oldSrc) return;
+            video.dataset.presignRetried = "1";
+            const t = video.currentTime || 0;
+            const wasPaused = video.paused;
+            video.src = newSrc;
+            video.addEventListener("loadedmetadata", () => {
+                if (isFinite(t)) video.currentTime = Math.min(t, video.duration || t);
+                if (!wasPaused) video.play().catch(() => {});
+            }, { once: true });
+            console.warn("[Player] presigned 만료 추정 — 새 URL로 갱신:", newSrc);
+        } catch (e) {
+            console.warn("[Player] presigned 갱신 실패:", e);
+        }
     });
     video.addEventListener("loadedmetadata", () => {
         const w = video.videoWidth, h = video.videoHeight;
@@ -957,21 +987,27 @@ function formatDuration(seconds) {
 // 문서 레벨 위임으로 처리 — .thumbnail-wrap 진입 시 data-video-id로 소스를 lazy fetch(캐시).
 (function initThumbnailHoverPreview() {
     const HOVER_DELAY = 450;
-    const srcCache = new Map(); // videoId -> {videoUrl, embedUrl} | null
+    // 비공개 영상 presigned URL은 ~2h 만료. 캐시된 소스는 만료 시간 전까지만 신뢰.
+    const SRC_CACHE_TTL_MS = 110 * 60 * 1000;
+    const srcCache = new Map(); // videoId -> { videoUrl, embedUrl, fetchedAt } | null
     let hoverTimer = null;
     let activeWrap = null;
 
     async function fetchSrc(videoId) {
-        if (srcCache.has(videoId)) return srcCache.get(videoId);
+        const cached = srcCache.get(videoId);
+        const now = Date.now();
+        if (cached && cached.fetchedAt && (now - cached.fetchedAt) < SRC_CACHE_TTL_MS) {
+            return { videoUrl: cached.videoUrl, embedUrl: cached.embedUrl };
+        }
         try {
             const res = await fetch(`/api/videos/${videoId}`);
-            if (!res.ok) { srcCache.set(videoId, null); return null; }
+            if (!res.ok) { srcCache.set(videoId, { videoUrl: "", embedUrl: "", fetchedAt: 0 }); return null; }
             const v = await res.json();
-            const info = { videoUrl: v.videoUrl || "", embedUrl: v.embedUrl || "" };
+            const info = { videoUrl: v.videoUrl || "", embedUrl: v.embedUrl || "", fetchedAt: now };
             srcCache.set(videoId, info);
-            return info;
+            return { videoUrl: info.videoUrl, embedUrl: info.embedUrl };
         } catch {
-            srcCache.set(videoId, null);
+            srcCache.set(videoId, { videoUrl: "", embedUrl: "", fetchedAt: 0 });
             return null;
         }
     }
