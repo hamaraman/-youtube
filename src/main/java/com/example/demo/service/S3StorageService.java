@@ -9,6 +9,8 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
@@ -118,6 +120,25 @@ public class S3StorageService {
     /** 로컬 서빙 경로(/uploads/...)인지 — VideoAccessFilter가 보호하는 경로. */
     public static boolean isLocalServePath(String value) {
         return value != null && value.startsWith("/uploads/");
+    }
+
+    /**
+     * MinIO 객체 존재 확인(관리자 파손 영상 감지용).
+     * configured 가 아니거나 key 가 로컬/빈 값이면 true(검사 불가 → 정상으로 간주).
+     * HEAD 요청; NoSuchKey 면 false 반환.
+     */
+    public boolean objectExists(String key) {
+        if (!configured || key == null || key.isBlank()) return true;
+        String k = keyFromStored(key);
+        if (k == null || k.startsWith("/uploads/")) return true;
+        try {
+            s3Client.headObject(HeadObjectRequest.builder().bucket(bucket).key(k).build());
+            return true;
+        } catch (NoSuchKeyException e) {
+            return false;
+        } catch (Exception e) {
+            return true; // 검사 실패 시 정상으로 간주(오탐지 방지)
+        }
     }
 
     public void download(String key, Path dest) throws Exception {

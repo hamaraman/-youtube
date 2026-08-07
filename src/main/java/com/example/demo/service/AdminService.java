@@ -26,17 +26,20 @@ public class AdminService {
     private final UserRepository userRepository;
     private final VideoReportRepository videoReportRepository;
     private final DataInitializer dataInitializer;
+    private final S3StorageService storageService;
 
     @Value("${file.video-dir}")
     private String videoDir;
 
     public AdminService(VideoRepository videoRepository, UserRepository userRepository,
                         VideoReportRepository videoReportRepository,
-                        DataInitializer dataInitializer) {
+                        DataInitializer dataInitializer,
+                        S3StorageService storageService) {
         this.videoRepository = videoRepository;
         this.userRepository = userRepository;
         this.videoReportRepository = videoReportRepository;
         this.dataInitializer = dataInitializer;
+        this.storageService = storageService;
     }
 
     public List<Map<String, Object>> listReports() {
@@ -135,11 +138,14 @@ public class AdminService {
         if ((videoUrl == null || videoUrl.isBlank()) && (embedUrl == null || embedUrl.isBlank())) {
             return true;
         }
-        if (videoUrl != null && videoUrl.startsWith("/uploads/videos/")) {
+        // embed 로만 등록된 영상은 파일 파손 검사 대상 아님.
+        if (videoUrl == null || videoUrl.isBlank()) return false;
+        if (videoUrl.startsWith("/uploads/videos/")) {
             String filename = videoUrl.substring("/uploads/videos/".length());
             return !Files.exists(videoBasePath.resolve(filename));
         }
-        return false;
+        // MinIO 모드: 저장값은 key. S3 객체 존재 HEAD 검사.
+        return !storageService.objectExists(videoUrl);
     }
 
     private String getBrokenReason(Video v, Path videoBasePath) {
@@ -148,10 +154,11 @@ public class AdminService {
         if ((videoUrl == null || videoUrl.isBlank()) && (embedUrl == null || embedUrl.isBlank())) {
             return "영상 소스 없음";
         }
-        if (videoUrl != null && videoUrl.startsWith("/uploads/videos/")) {
+        if (videoUrl == null || videoUrl.isBlank()) return "embed-only (검사 제외)";
+        if (videoUrl.startsWith("/uploads/videos/")) {
             return "파일 없음 (로컬)";
         }
-        return "알 수 없음";
+        return "객체 없음 (MinIO)";
     }
 
     public List<Map<String, Object>> listUsers() {
